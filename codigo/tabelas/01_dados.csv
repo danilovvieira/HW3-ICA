@@ -1,0 +1,9 @@
+caracteristica,Tinto,Branco
+Amostras originais,1599,4898
+Duplicatas removidas,240,937
+Amostras utilizadas,1359,3961
+Preditores disponíveis,11,11
+Classe 0,640,1348
+Classe 1,719,2613
+Treinamento,951,2772
+Teste,408,1189

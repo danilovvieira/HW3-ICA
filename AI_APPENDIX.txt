@@ -1,0 +1,282 @@
+================================================================================
+APÊNDICE - USO DE FERRAMENTA DE IA
+================================================================================
+Disciplina: Inteligência Computacional Aplicada
+Trabalho: Homework 3 - Classificadores Lineares e Não Lineares - Wine Quality
+          (UCI)
+Autores: Danilo Bezerra Vieira, Iuri Fernandes Bastos, João Otávio Brasil Nascimento,
+Jonas Albuquerque Araújo
+
+================================================================================
+DECLARAÇÃO DE USO RESPONSÁVEL
+================================================================================
+
+Durante o desenvolvimento do HW3, utilizamos inteligência artificial como
+ferramenta de apoio. Abaixo, documentamos os prompts utilizados e as respostas sintetizadas obtidas
+para as dúvidas conceituais e de boas práticas surgidas durante o trabalho.
+
+================================================================================
+
+PROMPT 1:
+"O enunciado pede uma classificação binária, mas a variável quality vai de 0
+a 10. Faz sentido separar em classe 0 (nota ≤ 5) e classe 1 (nota ≥ 6)?
+Existe algum padrão oficial para esse corte?"
+
+RESPOSTA SINTETIZADA:
+Não existe um padrão oficial. O corte entre 5 e 6 é uma escolha operacional
+comum para essa base porque as notas se concentram em 5 e 6, e um corte mais
+alto (por exemplo, ≥ 7) deixaria a classe positiva com poucas amostras. Com
+o corte escolhido, as classes ficam razoavelmente equilibradas no tinto e
+moderadamente desbalanceadas no branco. É importante deixar claro no artigo
+que a classe 0 não significa "vinho ruim" e que a binarização descarta a
+diferença entre notas da mesma classe (6 e 8 viram a mesma coisa).
+
+================================================================================
+
+PROMPT 2:
+"Encontramos 240 linhas duplicadas no tinto e 937 no branco. Devemos remover
+antes de dividir em treino e teste? Isso não altera a base original?"
+
+RESPOSTA SINTETIZADA:
+Altera, e isso deve ser declarado como limitação. A remoção antes da divisão
+é a opção conservadora: se duas cópias idênticas caírem uma no treino e outra
+no teste, o modelo é avaliado em uma amostra que ele já viu, e a acurácia de
+teste fica otimista. Esse efeito é mais forte no KNN, que pode encontrar a
+cópia exata como vizinho mais próximo. Não é possível saber se cada duplicata
+é um erro de registro ou um vinho realmente igual, então o artigo deve tratar
+a remoção como decisão metodológica, não como correção de erro.
+
+================================================================================
+
+PROMPT 3:
+"Fizemos a transformação logarítmica, a padronização e a seleção de atributos
+uma única vez no treino completo e só depois rodamos a validação cruzada. Isso
+é um problema?"
+
+RESPOSTA SINTETIZADA:
+Sim, é uma forma de vazamento de dados. Se a média, o desvio padrão, as
+colunas assimétricas e os atributos selecionados forem calculados com todo o
+treino, o fold de validação participa dessas decisões, e a acurácia média da
+validação cruzada fica otimista. A boa prática é encadear todas as etapas em
+um único pipeline, para que elas sejam reajustadas em cada fold usando apenas
+os quatro folds de treino daquela iteração. Uma consequência esperada é que o
+conjunto de atributos escolhidos pode mudar de um fold para outro, mesmo com
+a mesma regra e a mesma quantidade K. Depois de escolher a configuração, o
+pipeline é ajustado de novo no treino completo e aplicado uma vez no teste.
+
+================================================================================
+
+PROMPT 4:
+"Por que aplicar ln(1 + x) apenas nos atributos com |assimetria| > 0,75? E por
+que ln(1 + x) e não ln(x)?"
+
+RESPOSTA SINTETIZADA:
+Atributos como cloretos, açúcar residual e dióxido de enxofre têm caudas
+longas à direita. Poucos valores extremos dominam a escala e, depois da
+padronização, também dominam as distâncias usadas pelo KNN e pelo SVM-RBF. O
+logaritmo comprime essa cauda. O limiar de 0,75 é uma convenção prática para
+transformar só os atributos claramente assimétricos e não mexer nos que já
+são quase simétricos, como o pH. O uso de ln(1 + x) evita problemas com
+valores iguais a zero (o ácido cítrico tem zeros na base), já que ln(0) não
+é definido. O limiar precisa ser calculado no treino, pelo mesmo motivo do
+prompt anterior.
+
+================================================================================
+
+PROMPT 5:
+"A padronização é necessária para os três modelos ou só para o KNN e o SVM?"
+
+RESPOSTA SINTETIZADA:
+Ela é indispensável para o KNN e o SVM-RBF, porque os dois dependem da
+distância euclidiana ||x - z||. Sem padronizar, o dióxido de enxofre total,
+que tem valores na casa das dezenas ou centenas, dominaria a distância, e
+atributos como a densidade (variação na terceira casa decimal) seriam quase
+ignorados. Na regressão logística, a padronização não muda a capacidade do
+modelo de separar as classes, mas melhora a convergência do otimizador e faz
+a penalização L2 tratar os coeficientes na mesma escala. Também facilita
+comparar a magnitude dos coeficientes entre atributos.
+
+================================================================================
+
+PROMPT 6:
+"O que exatamente o teste F do SelectKBest mede? Ele leva em conta a
+combinação dos atributos?"
+
+RESPOSTA SINTETIZADA:
+Para classificação, o teste F é uma ANOVA de um fator aplicada a cada atributo
+separadamente. Ele compara a variação entre as médias das duas classes com a
+variação dentro das classes: um F alto indica que as médias do atributo são
+bem diferentes entre classe 0 e classe 1. Por ser univariado, não considera
+interações nem redundância. Dois atributos muito correlacionados podem ser
+selecionados juntos, e um atributo que só ajuda em combinação com outro pode
+ser descartado. Por isso a escolha deve ser apresentada como uma seleção
+simples por relevância individual, e não como prova de que os atributos
+descartados não têm relação com a qualidade.
+
+================================================================================
+
+PROMPT 7:
+"Escolhemos a quantidade de atributos (K = 5, 8 ou 11) com a regressão
+logística e usamos o mesmo K para o KNN e o SVM. Isso é justo? E a diferença
+entre 74,03% (K = 8) e 74,56% (K = 11) no tinto é relevante?"
+
+RESPOSTA SINTETIZADA:
+Usar o mesmo K e as mesmas partições torna a comparação controlada: a
+diferença entre os modelos passa a refletir o classificador, e não uma
+seleção de atributos diferente. A desvantagem é que esse K foi escolhido para
+o modelo linear e pode não ser o melhor para os não lineares, o que deve ser
+citado como limitação. Sobre a diferença no tinto: 0,53 ponto percentual é
+bem menor que o desvio padrão entre os folds (em torno de 3 pontos), então a
+escolha indica apenas a melhor opção dentro de uma grade pequena, e não uma
+diferença sólida entre usar 8 ou 11 atributos.
+
+================================================================================
+
+PROMPT 8:
+"Se a regressão logística usa a função sigmoide, por que dizemos que ela é um
+classificador linear? E como interpretar os coeficientes?"
+
+RESPOSTA SINTETIZADA:
+A sigmoide transforma o escore linear em probabilidade:
+P(Y = 1 | x) = 1 / (1 + exp(-(b0 + b^T x))). A decisão, porém, é tomada
+comparando essa probabilidade com 0,5, o que equivale a verificar se
+b0 + b^T x > 0. Logo, a fronteira de decisão é um hiperplano. No nosso caso,
+esse hiperplano está no espaço dos atributos transformados e padronizados, e
+não nas unidades físicas originais. Cada coeficiente representa a variação no
+logaritmo da razão de chances, log(p / (1 - p)), para um aumento de um desvio
+padrão no atributo, mantidos os demais constantes. O modelo não representa
+interações ou curvaturas que não estejam explícitas nas entradas.
+
+================================================================================
+
+PROMPT 9:
+"Na busca do KNN, os melhores valores foram k = 15 no tinto e k = 21 no
+branco. É estranho o k ser tão grande? Como o k afeta o modelo?"
+
+RESPOSTA SINTETIZADA:
+Não é estranho. O k controla o compromisso entre viés e variância: com k
+pequeno, a fronteira fica muito irregular e sensível a amostras ruidosas;
+com k grande, a decisão é suavizada porque o voto envolve mais vizinhos.
+Como as notas sensoriais têm ruído e as classes se sobrepõem bastante, é
+esperado que valores maiores de k generalizem melhor. Vale observar que, no
+tinto, a acurácia de validação variou pouco entre k = 11 e k = 21, então o
+valor exato tem pouca importância. Com classes desbalanceadas, como no
+branco, k grande também aumenta a tendência de o voto favorecer a classe
+majoritária. Por fim, o KNN não tem treino propriamente dito: o custo está na
+predição, que calcula a distância até todas as amostras de treino.
+
+================================================================================
+
+PROMPT 10:
+"No SVM-RBF, o que os parâmetros C e gamma controlam? No tinto, a combinação
+C = 0,1 e gamma = 1 teve acurácia de validação de 52,89%. Isso indica erro na
+implementação?"
+
+RESPOSTA SINTETIZADA:
+Não indica erro. O kernel K(x, z) = exp(-gamma ||x - z||^2) mede a
+semelhança entre duas amostras. Gamma define o alcance da influência de cada
+amostra: gamma alto faz a semelhança cair rapidamente com a distância,
+gerando fronteiras muito locais. C controla a penalização dos erros de
+treinamento: C pequeno aceita mais violações da margem e produz um modelo
+mais suave. Com gamma = 1, cada vetor de suporte influencia só uma região
+muito pequena, e com C = 0,1 o modelo é tão regularizado que quase não
+aprende. O resultado fica próximo de prever sempre a classe majoritária
+(cerca de 53% no tinto). Isso mostra que o SVM é sensível aos
+hiperparâmetros e que a busca em grade é parte necessária do método, o que
+aumenta o custo de ajuste em relação à regressão logística.
+
+================================================================================
+
+PROMPT 11:
+"No tinto, as acurácias de teste ficaram abaixo das de validação cruzada (por
+exemplo, KNN com 73,19% na validação e 70,10% no teste). Isso significa que
+houve vazamento ou overfitting?"
+
+RESPOSTA SINTETIZADA:
+Não necessariamente. A acurácia de validação usada para escolher os
+hiperparâmetros é otimista por construção: entre várias configurações, foi
+escolhida a que teve o maior valor médio, e parte dessa vantagem pode ser
+sorte da partição. Além disso, o desvio padrão entre os folds no tinto ficou
+em torno de 3,4 a 3,8 pontos, e o conjunto de teste tem apenas 408 amostras,
+então quedas de 1 a 3 pontos estão dentro da variação esperada. Vazamento
+tenderia a produzir o efeito oposto (teste bom demais). O ponto principal é
+que o teste deve ser usado uma única vez, no final, e não para ajustar
+nenhuma escolha.
+
+================================================================================
+
+PROMPT 12:
+"No branco, a regressão logística teve 75,53% de acurácia. Isso é um bom
+resultado? A matriz de confusão mostra 194 falsos positivos."
+
+RESPOSTA SINTETIZADA:
+A acurácia precisa ser comparada com a regra que sempre prevê a classe
+majoritária, que acertaria 65,94% do teste do branco. A margem real é de cerca
+de 10 pontos, bem menor que no tinto (cerca de 20 pontos sobre 52,94%). A
+matriz de confusão mostra onde está o problema: a classe 1 tem 87,6% de
+acerto, mas a classe 0 tem apenas 52,1%, ou seja, quase metade dos vinhos com
+nota ≤ 5 foi classificada como classe 1. Isso é compatível com o
+desbalanceamento (cerca de 66% de classe 1 no treino) somado à seleção de
+hiperparâmetros apenas pela acurácia, sem pesos de classe. Ao comparar os
+modelos, vale olhar a troca entre os erros: o SVM reduziu os falsos positivos
+para 168 aumentando os falsos negativos em apenas 5, enquanto o KNN reduziu os
+falsos positivos para 170 mas aumentou os falsos negativos de 97 para 119.
+
+================================================================================
+
+PROMPT 13:
+"Para comparar os modelos, por que usar o teste de McNemar em vez de
+simplesmente comparar as acurácias ou aplicar um teste t?"
+
+RESPOSTA SINTETIZADA:
+Os três modelos foram avaliados nas mesmas amostras de teste, então as
+previsões são pareadas, e comparar as acurácias como se fossem independentes
+ignora esse pareamento. O teste t sobre os folds tem outro problema: os
+conjuntos de treino dos folds se sobrepõem, o que viola a independência e
+aumenta a chance de falso positivo (Dietterich, 1998). O McNemar usa apenas
+as amostras em que os modelos discordam: b é o número de amostras que só o
+modelo A acerta e c o número que só o modelo B acerta. Sob a hipótese nula de
+desempenho igual, b segue uma binomial com b + c tentativas e p = 0,5. A
+versão exata (binomial) é preferível quando b + c é pequeno, como no par
+regressão logística x SVM no tinto, com apenas 32 discordâncias.
+
+================================================================================
+
+PROMPT 14:
+"Fizemos seis comparações (três pares em cada vinho). A comparação KNN x SVM
+no tinto deu p = 0,0127, mas depois da correção de Holm ficou 0,0760. Por que
+corrigir e qual valor devemos reportar?"
+
+RESPOSTA SINTETIZADA:
+Com seis testes ao nível de 5%, a chance de pelo menos um resultado
+significativo por acaso é bem maior que 5%. O método de Holm controla essa
+taxa de erro da família de testes: os valores-p são ordenados do menor para o
+maior, o menor é multiplicado por 6, o seguinte por 5, e assim por diante,
+mantendo a ordem crescente. Por isso o menor valor, 0,0127, passou para
+6 x 0,0127 ≈ 0,076. Holm é menos conservador que Bonferroni e mantém a mesma
+garantia. O ideal é
+reportar os dois valores (bruto e ajustado) e basear a conclusão no valor
+ajustado, deixando claro que, após a correção, nenhuma diferença foi
+significativa.
+
+================================================================================
+
+PROMPT 15:
+"O SVM ganhou 1,96 ponto percentual sobre a regressão logística no tinto e
+1,77 no branco, mas os valores-p foram 0,2153 e 0,0941. Podemos concluir que
+os modelos são equivalentes?"
+
+RESPOSTA SINTETIZADA:
+Não. Um valor-p acima de 0,05 indica apenas que, com este conjunto de teste,
+a evidência não é suficiente para afirmar que os modelos são diferentes; ele
+não demonstra equivalência. No tinto, os modelos concordaram em 376 das 408
+amostras, e um placar de 20 contra 12 nas discordâncias é plausível sob a
+hipótese de desempenho igual. O teste também tem baixo poder quando há
+poucas discordâncias e é condicional a uma única partição e aos modelos
+treinados, sem medir a variação que surgiria com outros conjuntos de treino.
+A formulação mais adequada para a conclusão é dizer que o SVM teve a maior
+acurácia observada, mas que a vantagem dos modelos não lineares não foi
+estatisticamente comprovada. Repetir o experimento com várias partições
+ajudaria a avaliar melhor essa diferença.
+
+================================================================================
